@@ -148,8 +148,15 @@
       <input type="text" id="lastName" placeholder="Enter your last name" required>
 
       <label for="email">Email Address</label>
-      <input type="email" id="email" placeholder="Enter your email" required>
+      <div class="email-input" style="display: flex; gap: 10px; align-items: center;">
+        <input type="email" id="email" placeholder="Enter your email" required style="flex: 2;">
+        <button type="button" id="sendOtpBtn" class="btn" style="flex: 1;">Send OTP</button>
+      </div>
       <div id="emailError" class="error"></div>
+
+      <label for="otp">Enter OTP</label>
+      <input type="text" id="otp" placeholder="Enter OTP" required>
+      <div id="otpError" class="error"></div>
 
       <label for="phone">Phone Number</label>
       <div class="phone-input">
@@ -163,21 +170,70 @@
       </div>
       <div id="phoneError" class="error"></div>
 
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Enter your password" required>
+      <div id="passwordError" class="error"></div>
+
+      <label for="confirmPassword">Confirm Password</label>
+      <input type="password" id="confirmPassword" placeholder="Confirm your password" required>
+      <div id="confirmPasswordError" class="error"></div>
+
       <button type="submit" class="btn">Create Account</button>
     </form>
   </div>
 
   <script>
-    document.getElementById("createForm").addEventListener("submit", function(e) {
+    document.getElementById("sendOtpBtn").addEventListener("click", async function() {
+      const email = document.getElementById("email").value;
+      const emailError = document.getElementById("emailError");
+      emailError.textContent = "";
+
+      let emailPattern = /^[^ ]+@[^ ]+\.[a-z]{2,3}$/;
+      if (!email.match(emailPattern)) {
+        emailError.textContent = "Please enter a valid email address.";
+        return;
+      }
+
+      try {
+        const response = await fetch('http://localhost:3000/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+
+        if (response.ok) {
+          alert('OTP sent to your email!');
+        } else {
+          const error = await response.text();
+          emailError.textContent = `Failed to send OTP: ${error}`;
+        }
+      } catch (err) {
+        emailError.textContent = 'Error sending OTP. Is the server running?';
+      }
+    });
+
+    document.getElementById("createForm").addEventListener("submit", async function(e) {
       e.preventDefault();
 
       let email = document.getElementById("email").value;
+      let otp = document.getElementById("otp").value;
       let phone = document.getElementById("phone").value;
+      let password = document.getElementById("password").value;
+      let confirmPassword = document.getElementById("confirmPassword").value;
+      let firstName = document.getElementById("firstName").value;
+      let lastName = document.getElementById("lastName").value;
+
       let emailError = document.getElementById("emailError");
+      let otpError = document.getElementById("otpError");
       let phoneError = document.getElementById("phoneError");
+      let passwordError = document.getElementById("passwordError");
+      let confirmPasswordError = document.getElementById("confirmPasswordError");
 
       emailError.textContent = "";
+      otpError.textContent = "";
       phoneError.textContent = "";
+      passwordError.textContent = "";
+      confirmPasswordError.textContent = "";
 
       // Email Validation
       let emailPattern = /^[^ ]+@[^ ]+\.[a-z]{2,3}$/;
@@ -193,8 +249,43 @@
         return;
       }
 
-      alert("Account created successfully!");
-      window.location.href = "signin.html"; // Redirect after success
+      // Password Validation
+      if (password.length < 8) {
+        passwordError.textContent = "Password must be at least 8 characters long.";
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        confirmPasswordError.textContent = "Passwords do not match.";
+        return;
+      }
+
+      // Verify OTP
+      try {
+        const response = await fetch('http://localhost:3000/verify-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            email: email, 
+            otp: otp, 
+            firstName: firstName,
+            lastName: lastName,
+            phone: phone, 
+            password: password 
+          })
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.verified) {
+          alert("Account created successfully!");
+          window.location.href = "login.html"; // Redirect after success
+        } else {
+          otpError.textContent = result.message || "Invalid OTP. Please try again.";
+        }
+      } catch (err) {
+        otpError.textContent = 'Error verifying OTP. Is the server running?';
+      }
     });
   </script>
 
